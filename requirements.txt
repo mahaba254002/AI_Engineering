@@ -1,0 +1,11 @@
+jupyter
+ipykernel
+numpy
+pandas
+matplotlib
+scikit-learn
+nltk
+spacy
+transformers
+torch
+sentence-transformers
