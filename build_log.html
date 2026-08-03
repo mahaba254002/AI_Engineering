@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Engineering Build Log</title>
+<style>
+  :root{
+    --bg:#0A1F2E;
+    --bg-panel:#0F2B3D;
+    --bg-panel-2:#123449;
+    --grid-line:rgba(142,202,230,0.06);
+    --ink:#EAF4FA;
+    --ink-dim:#8FA9BB;
+    --line:#3D6B8C;
+    --line-faint:rgba(61,107,140,0.35);
+    --accent:#FFB703;
+    --accent-soft:rgba(255,183,3,0.16);
+    --complete:#52C4A0;
+    --complete-soft:rgba(82,196,160,0.14);
+    --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+    --sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0/32px 32px,
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0/32px 32px,
+      var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    padding:24px 16px 60px;
+    min-height:100vh;
+  }
+  .wrap{max-width:840px;margin:0 auto;}
+
+  /* Title block, styled like an engineering drawing title block */
+  .titleblock{
+    border:1px solid var(--line);
+    background:var(--bg-panel);
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:0;
+    margin-bottom:20px;
+  }
+  .titleblock .main{padding:20px 22px;border-right:1px solid var(--line);}
+  .titleblock .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    color:var(--accent);
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  .titleblock h1{
+    font-family:var(--mono);
+    font-size:clamp(20px,4vw,28px);
+    letter-spacing:.02em;
+    margin:0 0 8px;
+    text-transform:uppercase;
+  }
+  .titleblock p{color:var(--ink-dim);margin:0;font-size:13.5px;line-height:1.5;max-width:46ch;}
+  .fields{display:flex;flex-direction:column;font-family:var(--mono);font-size:11px;}
+  .fields div{padding:8px 16px;border-bottom:1px solid var(--line);min-width:150px;}
+  .fields div:last-child{border-bottom:none;}
+  .fields span{display:block;color:var(--ink-dim);letter-spacing:.08em;font-size:9.5px;text-transform:uppercase;margin-bottom:2px;}
+  .fields b{color:var(--ink);font-weight:600;}
+
+  /* Overall gauge row */
+  .status-row{
+    display:flex;align-items:center;gap:20px;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    padding:18px 20px;
+    margin-bottom:22px;
+  }
+  .gauge{
+    position:relative;width:84px;height:84px;flex:none;border-radius:50%;
+    background:conic-gradient(var(--accent) calc(var(--pct)*1%), var(--line-faint) 0);
+  }
+  .gauge::before{content:'';position:absolute;inset:8px;border-radius:50%;background:var(--bg-panel);}
+  .gauge .pct{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:16px;font-weight:600;z-index:1;
+  }
+  .status-copy{flex:1;}
+  .status-copy .headline{font-family:var(--mono);font-size:13px;letter-spacing:.05em;color:var(--ink);margin-bottom:4px;text-transform:uppercase;}
+  .status-copy .sub{font-size:12.5px;color:var(--ink-dim);}
+  #reset-btn{
+    font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+    background:transparent;border:1px solid var(--line);color:var(--ink-dim);
+    padding:8px 12px;cursor:pointer;flex:none;transition:.15s;
+  }
+  #reset-btn:hover{border-color:#e0716f;color:#e0716f;}
+
+  /* Phase nav - circuit trace style */
+  .phase-nav{
+    position:relative;display:flex;justify-content:space-between;
+    margin:0 4px 26px;
+  }
+  .phase-nav::before{
+    content:'';position:absolute;top:21px;left:22px;right:22px;height:2px;
+    background:var(--line-faint);z-index:0;
+  }
+  .phase-tab{
+    position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:7px;
+    background:transparent;border:none;cursor:pointer;padding:0;font-family:var(--sans);
+    flex:1;
+  }
+  .phase-badge{
+    width:44px;height:44px;border-radius:50%;border:2px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-family:var(--mono);
+    font-size:13px;background:var(--bg);color:var(--ink-dim);transition:.15s;
+  }
+  .phase-tab.active .phase-badge{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft);}
+  .phase-tab.complete .phase-badge{border-color:var(--complete);color:var(--complete);background:var(--complete-soft);}
+  .phase-tab .label{font-size:10.5px;color:var(--ink-dim);text-align:center;max-width:80px;letter-spacing:.02em;}
+  .phase-tab.active .label{color:var(--ink);}
+  .phase-tab:focus-visible .phase-badge{outline:2px solid var(--accent);outline-offset:2px;}
+
+  /* Phase panel */
+  .phase-title{font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:var(--accent);text-transform:uppercase;margin:0 0 16px;}
+
+  .week{
+    border:1px solid var(--line-faint);
+    background:var(--bg-panel);
+    margin-bottom:14px;
+    padding:16px 18px 14px;
+  }
+  .week-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+  .week-range{font-family:var(--mono);font-size:10.5px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase;}
+  .week-title{font-size:15px;font-weight:600;color:var(--ink);}
+
+  .task{display:flex;align-items:flex-start;gap:10px;padding:6px 0;cursor:pointer;}
+  .task input[type=checkbox]{
+    appearance:none;-webkit-appearance:none;
+    width:17px;height:17px;border:1.5px solid var(--line);
+    background:var(--bg);flex:none;margin-top:2px;cursor:pointer;position:relative;
+  }
+  .task input[type=checkbox]:checked{background:var(--accent-soft);border-color:var(--accent);}
+  .task input[type=checkbox]:checked::after{
+    content:'';position:absolute;left:4px;top:0px;width:5px;height:9px;
+    border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);
+  }
+  .task input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  .task span{font-size:13.5px;line-height:1.45;color:var(--ink);}
+  .task.done span{color:var(--ink-dim);text-decoration:line-through;text-decoration-color:var(--line);}
+
+  .resources{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-faint);}
+  .resources a{
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-dim);
+    border:1px solid var(--line-faint);padding:5px 9px;text-decoration:none;
+    transition:.15s;
+  }
+  .resources a:hover{border-color:var(--accent);color:var(--accent);}
+
+  .loading{color:var(--ink-dim);font-family:var(--mono);font-size:12px;padding:30px 4px;text-align:center;}
+
+  @media (max-width:520px){
+    .titleblock{grid-template-columns:1fr;}
+    .titleblock .main{border-right:none;border-bottom:1px solid var(--line);}
+    .fields{flex-direction:row;flex-wrap:wrap;}
+    .fields div{border-bottom:none;border-right:1px solid var(--line);flex:1;min-width:0;}
+    .phase-tab .label{display:none;}
+    .status-row{flex-wrap:wrap;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="titleblock">
+    <div class="main">
+      <p class="eyebrow">Personal Study Tracker — Market-Ready Track</p>
+      <h1>AI Engineering Build Log</h1>
+      <p>52-week path from Python basics to deep learning, GPU/distributed systems, and interview-ready readiness for Meta, Nvidia and the wider market.</p>
+    </div>
+    <div class="fields">
+      <div><span>Pace</span><b>5–10 hrs / wk</b></div>
+      <div><span>Est. Duration</span><b>16–24 months</b></div>
+      <div><span>Status</span><b>In progress</b></div>
+    </div>
+  </div>
+
+  <div class="status-row">
+    <div class="gauge" id="gauge" style="--pct:0"><div class="pct" id="gauge-pct">0%</div></div>
+    <div class="status-copy">
+      <div class="headline">Overall progress</div>
+      <div class="sub" id="status-sub">Loading your saved progress…</div>
+    </div>
+    <button id="reset-btn">Reset</button>
+  </div>
+
+  <nav class="phase-nav" id="phase-nav"></nav>
+  <div id="phase-title" class="phase-title"></div>
+  <div id="phase-content"><div class="loading">Loading roadmap…</div></div>
+
+</div>
+
+<script>
+const PHASES = [
+  { id:'p1', num:'01', label:'Foundations', weeks:[
+    { id:'w1', range:'Week 1', title:'Python Refresh', tasks:[
+      'Review variables, control flow & functions',
+      'Solve 10 small exercises (loops, conditionals)',
+      'Set up your dev environment (VS Code, Python 3)'],
+      resources:[['Python Docs Tutorial','https://docs.python.org/3/tutorial/']] },
+    { id:'w2', range:'Week 2', title:'Data Structures', tasks:[
+      'Practice lists, dicts, sets, tuples',
+      'Write 5 functions using list/dict comprehensions',
+      'Build a small word-frequency counter script'] },
+    { id:'w3', range:'Week 3', title:'OOP & Error Handling', tasks:[
+      'Write 2–3 classes with methods & attributes',
+      'Practice try/except/finally patterns',
+      'Refactor an earlier script into a class'] },
+    { id:'w4', range:'Week 4', title:'Files, JSON & Environments', tasks:[
+      'Read/write JSON and CSV files in Python',
+      'Set up a virtual environment (venv) and pip',
+      'Install and import a third-party package'] },
+    { id:'w5', range:'Week 5', title:'Git & GitHub', tasks:[
+      'Learn commit, branch, merge, push/pull',
+      'Create your first public GitHub repo',
+      'Write a proper README for it'],
+      resources:[['Pro Git Book','https://git-scm.com/book/en/v2']] },
+    { id:'w6', range:'Week 6', title:'SQL Fundamentals', tasks:[
+      'Practice SELECT, WHERE, ORDER BY',
+      'Practice JOINs and GROUP BY on sample data',
+      'Query a small SQLite database from Python'],
+      resources:[['Mode SQL Tutorial','https://mode.com/sql-tutorial/']] },
+    { id:'w7', range:'Week 7', title:'Project — API → SQLite', tasks:[
+      'Pick a free public API (weather, jokes, etc.)',
+      'Write a script that fetches & stores data in SQLite',
+      'Push the finished project to GitHub with a README'] },
+  ]},
+  { id:'p2', num:'02', label:'Web Basics', weeks:[
+    { id:'w8', range:'Week 8', title:'HTML/CSS/JS Refresh', tasks:[
+      'Refresh HTML semantics & CSS layout (flex/grid)',
+      'Learn JS variables, functions, DOM basics',
+      'Build a static page with JS interactivity'],
+      resources:[['javascript.info','https://javascript.info/']] },
+    { id:'w9', range:'Week 9', title:'Fetch & Async JS', tasks:[
+      'Learn fetch(), promises, async/await',
+      'Call a public API from the browser and render results',
+      'Handle loading & error states in the UI'] },
+    { id:'w10', range:'Week 10', title:'FastAPI Fundamentals', tasks:[
+      'Install FastAPI + uvicorn, build your first route',
+      'Learn request/response models with Pydantic',
+      'Explore the auto-generated /docs page'],
+      resources:[['FastAPI Tutorial','https://fastapi.tiangolo.com/tutorial/']] },
+    { id:'w11', range:'Week 11', title:'Connect Frontend + Backend', tasks:[
+      'Call your FastAPI endpoint from a simple frontend',
+      'Handle CORS so browser & API can talk',
+      'Add basic input validation & error responses'] },
+    { id:'w12', range:'Week 12', title:'Project — Web Form → API', tasks:[
+      'Build a form that sends input to your FastAPI backend',
+      'Return and display a processed response',
+      'Deploy locally and document how to run it'] },
+  ]},
+  { id:'p3', num:'03', label:'LLM APIs', weeks:[
+    { id:'w13', range:'Week 13', title:'LLM API Basics', tasks:[
+      'Get API keys for Claude and/or OpenAI',
+      'Send your first message via the API in Python',
+      'Parse the JSON response (content, usage, stop reason)'],
+      resources:[['Claude API Docs','https://docs.claude.com']] },
+    { id:'w14', range:'Week 14', title:'Prompt Engineering', tasks:[
+      "Work through Anthropic's prompt engineering guide",
+      'Practice role prompting, XML tags, few-shot examples',
+      'Rewrite 3 vague prompts into precise ones'],
+      resources:[['Anthropic Prompt Guide','https://docs.claude.com/en/docs/build-with-claude/prompt-engineering/overview'],['DeepLearning.AI Course','https://www.deeplearning.ai/short-courses/chatgpt-prompt-engineering-for-developers/']] },
+    { id:'w15', range:'Week 15', title:'Structured Output & Tool Calling', tasks:[
+      'Get the model to return valid JSON reliably',
+      'Implement a basic tool/function call flow',
+      'Handle malformed model output gracefully'] },
+    { id:'w16', range:'Week 16', title:'Conversation Memory', tasks:[
+      'Implement multi-turn conversation state',
+      'Manage context window / truncate history',
+      'Add system prompts to shape behavior'] },
+    { id:'w17', range:'Week 17', title:'Project — Chatbot with Memory', tasks:[
+      'Combine FastAPI backend + LLM API + memory',
+      'Add a minimal frontend to chat with it',
+      'Deploy it somewhere reachable by a link'] },
+  ]},
+  { id:'p4', num:'04', label:'RAG & Agents', weeks:[
+    { id:'w18', range:'Week 18', title:'Embeddings & Vector Search', tasks:[
+      'Understand what embeddings represent',
+      'Generate embeddings for a small text set',
+      'Compute similarity between embeddings'] },
+    { id:'w19', range:'Week 19', title:'Vector Database Basics', tasks:[
+      'Set up Chroma locally',
+      'Store and query documents by similarity',
+      'Compare results against naive keyword search'],
+      resources:[['Chroma Docs','https://docs.trychroma.com']] },
+    { id:'w20', range:'Week 20', title:'First RAG Pipeline', tasks:[
+      'Chunk a real document set for retrieval',
+      'Retrieve relevant chunks for a query',
+      'Feed retrieved context into the LLM prompt'] },
+    { id:'w21', range:'Week 21', title:'RAG Evaluation', tasks:[
+      "Define what a 'good' answer looks like for your data",
+      'Check answers are grounded in retrieved context',
+      'Track a few failure cases and why they happened'] },
+    { id:'w22', range:'Week 22', title:'LangChain / LangGraph', tasks:[
+      "Learn LangChain's core building blocks",
+      'Rebuild your RAG pipeline using the framework',
+      'Explore LangGraph for multi-step flows'],
+      resources:[['LangChain Course','https://www.deeplearning.ai/courses/langchain'],['AI Agents in LangGraph','https://www.deeplearning.ai/courses/ai-agents-in-langgraph']] },
+    { id:'w23', range:'Week 23', title:'Agents & Tool Calling', tasks:[
+      'Build an agent that can call 2–3 tools',
+      'Add simple reasoning/routing logic',
+      'Test it on a real multi-step task'] },
+    { id:'w24', range:'Week 24', title:'Project — RAG Assistant + Agent', tasks:[
+      'Build a RAG assistant over real documents',
+      'Add a tool-calling agent for a real workflow',
+      'Deploy both and write up what you learned'] },
+  ]},
+  { id:'p5', num:'05', label:'Production', weeks:[
+    { id:'w25', range:'Week 25', title:'Docker Basics', tasks:[
+      'Write a Dockerfile for your app',
+      'Build and run your app in a container',
+      'Learn basic Docker Compose for multi-service setups'],
+      resources:[['Docker Get Started','https://docs.docker.com/get-started/']] },
+    { id:'w26', range:'Week 26', title:'Deployment', tasks:[
+      'Deploy your containerized app (Railway/Render/Fly.io)',
+      'Set environment variables & secrets properly',
+      'Confirm it works from a public URL'] },
+    { id:'w27', range:'Week 27', title:'Logging & Cost Tracking', tasks:[
+      'Add structured logging to your app',
+      'Track token usage and estimate cost per request',
+      'Add basic error handling & retries'] },
+    { id:'w28', range:'Week 28', title:'Evaluation & Monitoring', tasks:[
+      'Set up a lightweight eval script for your project',
+      'Add simple monitoring/alerts for failures',
+      'Review logs and fix at least one real issue'] },
+    { id:'w29', range:'Week 29', title:'Capstone Project', tasks:[
+      'Polish your strongest project end-to-end',
+      'Write a clear README with architecture & demo link',
+      'Publish it and share it somewhere (portfolio, LinkedIn)'] },
+  ]},
+  { id:'p6', num:'06', label:'Deep Learning', weeks:[
+    { id:'w30', range:'Week 30', title:'Math for ML', tasks:[
+      'Review linear algebra: vectors, matrices, dot products',
+      'Review calculus basics: derivatives & the chain rule',
+      'Connect gradients to how backpropagation works'] },
+    { id:'w31', range:'Week 31', title:'Core ML Algorithms', tasks:[
+      'Study regression, classification & bias-variance tradeoff',
+      'Practice evaluation metrics (precision, recall, F1, AUC)',
+      'Implement linear/logistic regression from scratch'] },
+    { id:'w32', range:'Week 32', title:'Neural Networks From Scratch', tasks:[
+      'Build a simple feedforward network without a framework',
+      'Implement forward pass and backpropagation by hand',
+      'Train it on a small dataset (e.g. MNIST digits)'],
+      resources:[['3Blue1Brown: Neural Networks','https://www.3blue1brown.com/topics/neural-networks']] },
+    { id:'w33', range:'Week 33', title:'PyTorch Fundamentals', tasks:[
+      'Learn tensors, autograd, and the training loop',
+      'Rebuild your neural net using PyTorch',
+      'Use GPU acceleration if available (CUDA/MPS)'],
+      resources:[['PyTorch Tutorials','https://pytorch.org/tutorials/']] },
+    { id:'w34', range:'Week 34', title:'Transformer Architecture', tasks:[
+      'Study self-attention, multi-head attention & positional encoding',
+      'Trace through a forward pass of a small transformer',
+      'Explain why transformers scale better than RNNs'],
+      resources:[['The Illustrated Transformer','http://jalammar.github.io/illustrated-transformer/']] },
+    { id:'w35', range:'Week 35', title:'Project — Train & Evaluate', tasks:[
+      'Fine-tune or train a small transformer on a real task',
+      'Evaluate it with proper metrics and a held-out test set',
+      'Write up your architecture choices and results'] },
+  ]},
+  { id:'p7', num:'07', label:'GPU & Systems', weeks:[
+    { id:'w36', range:'Week 36', title:'GPU Architecture Basics', tasks:[
+      'Learn the GPU memory hierarchy & compute vs bandwidth limits',
+      'Understand how batch size affects GPU utilization',
+      'Profile a simple PyTorch training loop for bottlenecks'] },
+    { id:'w37', range:'Week 37', title:'CUDA Fundamentals', tasks:[
+      'Write and run a basic CUDA kernel',
+      'Understand threads, blocks & grids',
+      'Compare a CUDA kernel to its CPU equivalent for speed'],
+      resources:[['NVIDIA CUDA Intro','https://developer.nvidia.com/blog/even-easier-introduction-cuda/']] },
+    { id:'w38', range:'Week 38', title:'Inference Optimization', tasks:[
+      'Learn quantization basics (int8, fp16, bf16)',
+      'Understand KV-caching and continuous batching',
+      'Benchmark a model with and without these optimizations'],
+      resources:[['vLLM Docs','https://docs.vllm.ai']] },
+    { id:'w39', range:'Week 39', title:'Distributed Training', tasks:[
+      'Learn data parallelism vs model parallelism',
+      'Understand DDP and FSDP at a conceptual level',
+      'Explain how checkpointing handles hardware failures'],
+      resources:[['PyTorch Distributed Overview','https://pytorch.org/tutorials/beginner/dist_overview.html']] },
+    { id:'w40', range:'Week 40', title:'Serving at Scale', tasks:[
+      'Deploy a model behind a high-throughput serving framework',
+      'Add autoscaling & load-balancing concepts to your design',
+      'Measure latency vs cost tradeoffs at different batch sizes'] },
+    { id:'w41', range:'Week 41', title:'Project — Optimize & Profile', tasks:[
+      'Profile a real model for latency and memory bottlenecks',
+      'Apply at least one optimization (quantization/batching)',
+      'Document before/after numbers with real benchmarks'] },
+  ]},
+  { id:'p8', num:'08', label:'Advanced LLM Eng', weeks:[
+    { id:'w42', range:'Week 42', title:'Fine-Tuning & PEFT', tasks:[
+      'Learn LoRA / parameter-efficient fine-tuning concepts',
+      'Fine-tune a small open model on a custom dataset',
+      'Compare fine-tuned vs prompted performance'],
+      resources:[['Hugging Face PEFT Docs','https://huggingface.co/docs/peft/index']] },
+    { id:'w43', range:'Week 43', title:'Multi-Agent Systems', tasks:[
+      'Design a system with multiple specialized agents',
+      'Implement agent-to-agent handoffs or routing',
+      'Add guardrails so agents fail safely'] },
+    { id:'w44', range:'Week 44', title:'Evaluation at Scale', tasks:[
+      'Build an offline eval suite with real test cases',
+      'Add automated scoring (LLM-as-judge or rubric-based)',
+      'Set up basic red-teaming for a launch-blocking failure'] },
+    { id:'w45', range:'Week 45', title:'Cost & Latency Optimization', tasks:[
+      'Profile token usage & cost across your pipeline',
+      'Apply caching or model-routing to cut cost',
+      'Set a latency budget and measure against it'] },
+    { id:'w46', range:'Week 46', title:'Project — Production LLM System', tasks:[
+      'Combine fine-tuning, agents & evaluation into one system',
+      'Load-test it and document failure modes found',
+      'Write a design doc as if presenting it to a team'] },
+  ]},
+  { id:'p9', num:'09', label:'Interview Ready', weeks:[
+    { id:'w47', range:'Week 47', title:'DSA Foundations', tasks:[
+      'Practice arrays, strings & hashmaps (timed)',
+      'Practice trees, graphs & recursion (timed)',
+      'Review your weakest pattern from this week'],
+      resources:[['NeetCode','https://neetcode.io/']] },
+    { id:'w48', range:'Week 48', title:'DSA — Dynamic Programming & Beyond', tasks:[
+      'Practice dynamic programming problems (timed)',
+      'Practice sliding window & two-pointer patterns',
+      'Do 2 mock coding rounds under time pressure'] },
+    { id:'w49', range:'Week 49', title:'ML System Design', tasks:[
+      'Learn a repeatable ML system design framework',
+      'Practice 3 prompts (recommendation, ranking, fraud, etc.)',
+      'Get feedback on trade-off reasoning, not just the diagram'],
+      resources:[['ML System Design Guide','https://www.tryexponent.com/blog/machine-learning-system-design-interview-guide']] },
+    { id:'w50', range:'Week 50', title:'AI System Design', tasks:[
+      'Practice designing LLM orchestration & RAG-at-scale systems',
+      'Practice designing agent safety & guardrail systems',
+      'Practice explaining GPU cost vs latency trade-offs out loud'],
+      resources:[['AI Engineering Field Guide','https://github.com/alexeygrigorev/ai-engineering-field-guide'],['System Design Interview Guide','https://www.tryexponent.com/blog/system-design-interview-guide']] },
+    { id:'w51', range:'Week 51', title:'Behavioral & Project Deep-Dives', tasks:[
+      'Prepare 5 STAR-format stories from your projects',
+      'Practice a 5-minute deep-dive on your strongest project',
+      'Prepare thoughtful questions for each interviewer'] },
+    { id:'w52', range:'Week 52', title:'Mock Interviews', tasks:[
+      'Do a full mock coding interview, recorded',
+      'Do a full mock system design interview, recorded',
+      'Review both, note gaps, and drill them one more time'] },
+  ]},
+];
+
+const STORAGE_KEY = 'ai-roadmap-progress-v1';
+let progress = {};
+let activePhase = 'p1';
+let storageReady = false;
+
+function allTasks(){
+  const out = [];
+  PHASES.forEach(p => p.weeks.forEach(w => w.tasks.forEach((t,i) => out.push(p.id+'-'+w.id+'-t'+i))));
+  return out;
+}
+
+function phaseStats(phase){
+  let total=0, done=0;
+  phase.weeks.forEach(w => w.tasks.forEach((t,i) => {
+    total++;
+    if(progress[phase.id+'-'+w.id+'-t'+i]) done++;
+  }));
+  return {total, done};
+}
+
+function renderNav(){
+  const nav = document.getElementById('phase-nav');
+  nav.innerHTML = '';
+  PHASES.forEach(p => {
+    const stats = phaseStats(p);
+    const btn = document.createElement('button');
+    btn.className = 'phase-tab' + (p.id===activePhase?' active':'') + (stats.done===stats.total?' complete':'');
+    btn.setAttribute('aria-label', 'Phase '+p.num+': '+p.label);
+    btn.innerHTML = `<span class="phase-badge">${p.num}</span><span class="label">${p.label}</span>`;
+    btn.onclick = () => { activePhase = p.id; renderAll(); };
+    nav.appendChild(btn);
+  });
+}
+
+function renderPhase(){
+  const phase = PHASES.find(p => p.id===activePhase);
+  document.getElementById('phase-title').textContent = `Phase ${phase.num} — ${phase.label}`;
+  const content = document.getElementById('phase-content');
+  content.innerHTML = '';
+  phase.weeks.forEach(w => {
+    const card = document.createElement('div');
+    card.className = 'week';
+    let tasksHtml = w.tasks.map((t,i) => {
+      const tid = phase.id+'-'+w.id+'-t'+i;
+      const checked = progress[tid] ? 'checked' : '';
+      const doneClass = progress[tid] ? ' done' : '';
+      return `<label class="task${doneClass}"><input type="checkbox" data-tid="${tid}" ${checked}/><span>${t}</span></label>`;
+    }).join('');
+    let resHtml = '';
+    if(w.resources && w.resources.length){
+      resHtml = `<div class="resources">${w.resources.map(r=>`<a href="${r[1]}" target="_blank" rel="noopener">${r[0]} ↗</a>`).join('')}</div>`;
+    }
+    card.innerHTML = `<div class="week-head"><span class="week-range">${w.range}</span><span class="week-title">${w.title}</span></div>${tasksHtml}${resHtml}`;
+    content.appendChild(card);
+  });
+
+  content.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', async (e) => {
+      const tid = e.target.dataset.tid;
+      progress[tid] = e.target.checked;
+      renderAll();
+      await saveProgress();
+    });
+  });
+}
+
+function renderGauge(){
+  const total = allTasks().length;
+  const done = allTasks().filter(t => progress[t]).length;
+  const pct = total ? Math.round((done/total)*100) : 0;
+  document.getElementById('gauge').style.setProperty('--pct', pct);
+  document.getElementById('gauge-pct').textContent = pct+'%';
+  document.getElementById('status-sub').textContent =
+    storageReady ? `${done} of ${total} tasks complete · saved automatically` : 'Loading your saved progress…';
+}
+
+function renderAll(){
+  renderNav();
+  renderPhase();
+  renderGauge();
+}
+
+async function loadProgress(){
+  try{
+    const result = await window.storage.get(STORAGE_KEY, false);
+    if(result && result.value){
+      progress = JSON.parse(result.value);
+    }
+  }catch(err){
+    progress = {};
+  }
+  storageReady = true;
+  renderAll();
+}
+
+async function saveProgress(){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(progress), false);
+  }catch(err){
+    console.error('Could not save progress:', err);
+  }
+}
+
+let resetArmed = false;
+document.getElementById('reset-btn').addEventListener('click', async (e) => {
+  if(!resetArmed){
+    resetArmed = true;
+    e.target.textContent = 'Confirm?';
+    e.target.style.borderColor = '#e0716f';
+    e.target.style.color = '#e0716f';
+    setTimeout(() => {
+      if(resetArmed){
+        resetArmed = false;
+        e.target.textContent = 'Reset';
+        e.target.style.borderColor = '';
+        e.target.style.color = '';
+      }
+    }, 3000);
+    return;
+  }
+  resetArmed = false;
+  progress = {};
+  e.target.textContent = 'Reset';
+  e.target.style.borderColor = '';
+  e.target.style.color = '';
+  renderAll();
+  await saveProgress();
+});
+
+loadProgress();
+</script>
+</body>
+</html>
