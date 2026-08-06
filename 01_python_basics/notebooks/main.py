@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel,Field
 
 app = FastAPI()
 
@@ -34,4 +34,4 @@ class User(BaseModel):
 
 @app.post("/users")
 async def create_users(user:User):
-    return {"name":"User.name","Age":"User.age"}
+      return {"name": user.name, "Age": user.age}
