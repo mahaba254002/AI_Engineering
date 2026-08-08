@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="stylesheet" href="/static/style.css">
+        <title>Login and Create Account</title>
+    </head>
+    <body>
+        <main class="page-shell">
+            <section class="hero-panel">
+                <p class="eyebrow">Secure access</p>
+                <h1>Welcome back</h1>
+                <p class="hero-copy">
+                    Create an account, sign in, and keep your session in the browser with a JWT.
+                </p>
+                <div class="status-card" id="sessionStatus">
+                    <span class="status-label">Session</span>
+                    <strong id="sessionState">Signed out</strong>
+                    <p id="sessionUser">No active token stored in this browser.</p>
+                </div>
+                <div class="hero-actions">
+                    <button type="button" class="ghost-button" id="loadProfileButton">Load /me</button>
+                    <button type="button" class="ghost-button danger" id="logoutButton">Logout</button>
+                </div>
+            </section>
+
+            <section class="auth-panel">
+                <div class="mode-toggle" aria-label="Authentication mode">
+                    <button type="button" class="mode-button active" data-mode="login">Login</button>
+                    <button type="button" class="mode-button" data-mode="register">Create account</button>
+                </div>
+
+                <form id="authForm" class="auth-form" novalidate>
+                    <h2 id="formTitle">Login</h2>
+                    <p id="formSubtitle">Use your email or username and password.</p>
+
+                    <div class="form-group" id="usernameGroup">
+                        <label for="username">Username</label>
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            required
+                            minlength="3"
+                            autocomplete="username"
+                            placeholder="yourusername"
+                        >
+                        <p class="field-message" aria-live="polite"></p>
+                    </div>
+
+                    <div class="form-group hidden" id="emailGroup">
+                        <label for="email">Email</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            autocomplete="email"
+                            placeholder="name@example.com"
+                        >
+                        <p class="field-message" aria-live="polite"></p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            required
+                            minlength="8"
+                            autocomplete="current-password"
+                            placeholder="Enter your password"
+                        >
+                        <p class="field-message" aria-live="polite"></p>
+                    </div>
+
+                    <button type="submit" id="submitButton" data-default-text="Log In">Log In</button>
+                    <p class="form-status" id="formStatus" aria-live="polite"></p>
+                </form>
+            </section>
+        </main>
+        <script>
+            const apiBaseUrl = '';
+            const authForm = document.getElementById('authForm');
+            const submitButton = document.getElementById('submitButton');
+            const formStatus = document.getElementById('formStatus');
+            const sessionState = document.getElementById('sessionState');
+            const sessionUser = document.getElementById('sessionUser');
+            const loadProfileButton = document.getElementById('loadProfileButton');
+            const logoutButton = document.getElementById('logoutButton');
+            const modeButtons = Array.from(document.querySelectorAll('.mode-button'));
+            const usernameGroup = document.getElementById('usernameGroup');
+            const emailGroup = document.getElementById('emailGroup');
+            const usernameInput = document.getElementById('username');
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            const formTitle = document.getElementById('formTitle');
+            const formSubtitle = document.getElementById('formSubtitle');
+            const tokenStorageKey = 'loginFormsToken';
+            let currentMode = 'login';
+            let hasSubmitted = false;
+
+            const fields = [usernameInput, emailInput, passwordInput];
+
+            const setStatus = (message, type = 'info') => {
+                formStatus.textContent = message;
+                formStatus.dataset.type = type;
+            };
+
+            const getToken = () => localStorage.getItem(tokenStorageKey);
+            const saveToken = (token) => localStorage.setItem(tokenStorageKey, token);
+            const clearToken = () => localStorage.removeItem(tokenStorageKey);
+
+            const updateSessionView = (user) => {
+                if (!user) {
+                    sessionState.textContent = 'Signed out';
+                    sessionUser.textContent = 'No active token stored in this browser.';
+                    return;
+                }
+
+                sessionState.textContent = 'Signed in';
+                sessionUser.textContent = `${user.username} • ${user.email}`;
+            };
+
+            const updateFieldMessage = (field) => {
+                const message = field.nextElementSibling;
+
+                if (!message || !message.classList.contains('field-message')) {
+                    return;
+                }
+
+                const shouldShow = hasSubmitted && !field.validity.valid;
+                message.textContent = shouldShow ? field.validationMessage : '';
+                field.toggleAttribute('aria-invalid', shouldShow);
+            };
+
+            const updateAllFieldMessages = () => {
+                fields.forEach(updateFieldMessage);
+            };
+
+            const setLoading = (loading) => {
+                submitButton.disabled = loading;
+                submitButton.textContent = loading ? 'Working...' : submitButton.dataset.defaultText;
+                submitButton.dataset.loading = loading ? 'true' : 'false';
+            };
+
+            const showMode = (mode) => {
+                currentMode = mode;
+                hasSubmitted = false;
+                authForm.reset();
+                formStatus.textContent = '';
+
+                modeButtons.forEach((button) => {
+                    button.classList.toggle('active', button.dataset.mode === mode);
+                });
+
+                const isRegister = mode === 'register';
+                usernameGroup.classList.toggle('hidden', isRegister);
+                emailGroup.classList.toggle('hidden', !isRegister);
+
+                usernameInput.required = !isRegister;
+                emailInput.required = isRegister;
+                passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
+
+                formTitle.textContent = isRegister ? 'Create account' : 'Login';
+                formSubtitle.textContent = isRegister ? 'Create a new profile to get started.' : 'Use your username and password.';
+                submitButton.textContent = isRegister ? 'Create account' : 'Log In';
+                submitButton.dataset.defaultText = submitButton.textContent;
+
+                fields.forEach((field) => {
+                    field.setCustomValidity('');
+                    updateFieldMessage(field);
+                });
+            };
+
+            const fetchJson = async (url, options = {}) => {
+                const response = await fetch(url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(options.headers || {}),
+                    },
+                    ...options,
+                });
+
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Request failed');
+                }
+
+                return data;
+            };
+
+            const loadCurrentUser = async () => {
+                const token = getToken();
+                if (!token) {
+                    updateSessionView(null);
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`${apiBaseUrl}/me`, {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (!response.ok) {
+                        throw new Error(data.detail || 'Unable to load profile');
+                    }
+
+                    updateSessionView(data.user);
+                    setStatus(`Loaded profile for ${data.user.username}.`, 'success');
+                } catch (error) {
+                    clearToken();
+                    updateSessionView(null);
+                    setStatus(error.message, 'error');
+                }
+            };
+
+            const getPayload = () => {
+                if (currentMode === 'register') {
+                    return {
+                        email: emailInput.value.trim(),
+                        username: usernameInput.value.trim(),
+                        password: passwordInput.value,
+                    };
+                }
+
+                return {
+                    identifier: usernameInput.value.trim(),
+                    password: passwordInput.value,
+                };
+            };
+
+            const validateBeforeSubmit = () => {
+                if (currentMode === 'register') {
+                    usernameInput.setCustomValidity(usernameInput.value.trim() ? '' : 'Username is required');
+                    emailInput.setCustomValidity(emailInput.value.trim() ? '' : 'Email is required');
+                } else {
+                    usernameInput.setCustomValidity('');
+                    emailInput.setCustomValidity('');
+                }
+
+                passwordInput.setCustomValidity('');
+            };
+
+            modeButtons.forEach((button) => {
+                button.addEventListener('click', () => showMode(button.dataset.mode));
+            });
+
+            fields.forEach((field) => {
+                field.addEventListener('input', () => updateFieldMessage(field));
+            });
+
+            authForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                hasSubmitted = true;
+                validateBeforeSubmit();
+                updateAllFieldMessages();
+
+                if (!authForm.checkValidity()) {
+                    setStatus('Please fix the highlighted fields.', 'error');
+                    return;
+                }
+
+                setLoading(true);
+                setStatus('', 'info');
+
+                try {
+                    const endpoint = currentMode === 'register' ? '/register' : '/login';
+                    const payload = getPayload();
+                    const data = await fetchJson(`${apiBaseUrl}${endpoint}`, {
+                        method: 'POST',
+                        body: JSON.stringify(payload),
+                    });
+
+                    saveToken(data.access_token);
+                    updateSessionView(data.user);
+                    setStatus(currentMode === 'register' ? 'Account created and logged in.' : 'Logged in successfully.', 'success');
+                    authForm.reset();
+                    hasSubmitted = false;
+                    updateAllFieldMessages();
+                } catch (error) {
+                    setStatus(error.message, 'error');
+                } finally {
+                    setLoading(false);
+                }
+            });
+
+            loadProfileButton.addEventListener('click', loadCurrentUser);
+
+            logoutButton.addEventListener('click', () => {
+                clearToken();
+                updateSessionView(null);
+                setStatus('Logged out.', 'success');
+            });
+
+            showMode('login');
+            loadCurrentUser();
+        </script>
+    </body>
+</html>
